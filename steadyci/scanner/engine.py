@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .finding import Finding, Severity
+from .finding import Category, Finding, Severity
 from .model import Workflow, parse_workflow_file
 from .rules import check_workflow
 
@@ -68,7 +68,7 @@ def scan_path(path: Path) -> ScanResult:
                 Finding(
                     "PARSE001",
                     Severity.ERROR,
-                    __import__("steadyci.scanner.finding", fromlist=["Category"]).Category.RELIABILITY,
+                    Category.RELIABILITY,
                     f"Failed to parse workflow: {e}",
                     location=str(wf_path),
                 )

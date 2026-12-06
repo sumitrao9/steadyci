@@ -72,97 +72,47 @@ def _normalize_runs_on(value: Any) -> list[str]:
     return [str(value)]
 
 
-def parse_workflow_file(path: Path) -> Workflow:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+def _parse_step(raw: Any) -> Step | None:
     if not isinstance(raw, dict):
-        return Workflow(path=str(path), name=None)
-
-    jobs_raw = raw.get("jobs") or {}
-    jobs: list[Job] = []
-    for job_name, job_def in jobs_raw.items():
-        if not isinstance(job_def, dict):
-            continue
-        steps: list[Step] = []
-        for s in job_def.get("steps") or []:
-            if not isinstance(s, dict):
-                continue
-            steps.append(
-                Step(
-                    name=str(s.get("name", "")),
-                    uses=s.get("uses"),
-                    run=s.get("run"),
-                    with_=dict(s.get("with") or {}),
-                    env={str(k): str(v) for k, v in (s.get("env") or {}).items()},
-                    if_expr=s.get("if"),
-                )
-            )
-        jobs.append(
-            Job(
-                name=str(job_name),
-                runs_on=_normalize_runs_on(job_def.get("runs-on")),
-                steps=steps,
-                env={str(k): str(v) for k, v in (job_def.get("env") or {}).items()},
-                if_expr=job_def.get("if"),
-                needs=list(job_def.get("needs") or []),
-                strategy=dict(job_def.get("strategy") or {}),
-                permissions=job_def.get("permissions"),
-                container=job_def.get("container"),
-                services=dict(job_def.get("services") or {}),
-            )
-        )
-
-    on_val = raw.get("on") if "on" in raw else raw.get(True)
-    return Workflow(
-        path=str(path),
-        name=raw.get("name"),
-        on=on_val,
+        return None
+    return Step(
+        name=str(raw.get("name", "")),
+        uses=raw.get("uses"),
+        run=raw.get("run"),
+        with_=dict(raw.get("with") or {}),
         env={str(k): str(v) for k, v in (raw.get("env") or {}).items()},
-        permissions=raw.get("permissions"),
-        jobs=jobs,
-        defaults=dict(raw.get("defaults") or {}),
-        concurrency=raw.get("concurrency"),
+        if_expr=raw.get("if"),
     )
 
 
-def parse_workflow_text(text: str, path: str = "<input>") -> Workflow:
-    raw = yaml.safe_load(text)
+def _parse_job(name: str, raw: Any) -> Job | None:
+    if not isinstance(raw, dict):
+        return None
+    steps = [s for s in (_parse_step(x) for x in raw.get("steps") or []) if s is not None]
+    return Job(
+        name=name,
+        runs_on=_normalize_runs_on(raw.get("runs-on")),
+        steps=steps,
+        env={str(k): str(v) for k, v in (raw.get("env") or {}).items()},
+        if_expr=raw.get("if"),
+        needs=list(raw.get("needs") or []),
+        strategy=dict(raw.get("strategy") or {}),
+        permissions=raw.get("permissions"),
+        container=raw.get("container"),
+        services=dict(raw.get("services") or {}),
+    )
+
+
+def _build_workflow(raw: Any, path: str) -> Workflow:
+    """Build a Workflow from an already-deserialized mapping."""
     if not isinstance(raw, dict):
         return Workflow(path=path, name=None)
-
-    jobs_raw = raw.get("jobs") or {}
-    jobs: list[Job] = []
-    for job_name, job_def in jobs_raw.items():
-        if not isinstance(job_def, dict):
-            continue
-        steps: list[Step] = []
-        for s in job_def.get("steps") or []:
-            if not isinstance(s, dict):
-                continue
-            steps.append(
-                Step(
-                    name=str(s.get("name", "")),
-                    uses=s.get("uses"),
-                    run=s.get("run"),
-                    with_=dict(s.get("with") or {}),
-                    env={str(k): str(v) for k, v in (s.get("env") or {}).items()},
-                    if_expr=s.get("if"),
-                )
-            )
-        jobs.append(
-            Job(
-                name=str(job_name),
-                runs_on=_normalize_runs_on(job_def.get("runs-on")),
-                steps=steps,
-                env={str(k): str(v) for k, v in (job_def.get("env") or {}).items()},
-                if_expr=job_def.get("if"),
-                needs=list(job_def.get("needs") or []),
-                strategy=dict(job_def.get("strategy") or {}),
-                permissions=job_def.get("permissions"),
-                container=job_def.get("container"),
-                services=dict(job_def.get("services") or {}),
-            )
-        )
-
+    jobs = [
+        j
+        for j in (_parse_job(str(n), d) for n, d in (raw.get("jobs") or {}).items())
+        if j is not None
+    ]
+    # PyYAML resolves the bare `on:` key to boolean True under YAML 1.1.
     on_val = raw.get("on") if "on" in raw else raw.get(True)
     return Workflow(
         path=path,
@@ -174,3 +124,11 @@ def parse_workflow_text(text: str, path: str = "<input>") -> Workflow:
         defaults=dict(raw.get("defaults") or {}),
         concurrency=raw.get("concurrency"),
     )
+
+
+def parse_workflow_file(path: Path) -> Workflow:
+    return _build_workflow(yaml.safe_load(path.read_text(encoding="utf-8")), str(path))
+
+
+def parse_workflow_text(text: str, path: str = "<input>") -> Workflow:
+    return _build_workflow(yaml.safe_load(text), path)
