@@ -65,3 +65,24 @@ make check   # ruff + unittest + smoke
 
 ## License
 MIT (scanner). © Sumit Rao. Authorized/ethical use only. No fake metrics. No publish/deploy/spend without explicit approval.
+
+---
+
+## Product Integration: Commerce & Security Suite
+
+**SteadyCI** is the **CI supply-chain scanner** in the Commerce & Security Suite (4 repos):
+
+| Repo | Role |
+|---|---|
+| `clothing-store` | Product: Next.js 14 storefront, Prisma/Postgres, Stripe, admin |
+| `portfolio` | Showcase: six case studies, design tokens, live demos |
+| **steadyci** (this) | Product: Actions scanner, SARIF, baseline, verified SHA fixes |
+| `adblock-system` | Utility: hosts/AdGuard list builder, 357k domains |
+
+**Integration surface:**
+- Shared design tokens (colour, type, spacing) between store and portfolio
+- Portfolio links each case study to live demo and repo
+- One `security` README covering supply chain (SteadyCI) and network (adblock)
+- SteadyCI emits same reason codes the adblock pipeline logs
+
+**Compatible versions:** `steadyci@f6bcf3c` (15 tests pass, lint clean, self-scan 100/100)
